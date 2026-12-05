@@ -1,15 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 
+const 池键 = "问询池-甲";
+
 export default function 析情屏() {
   const [g, setG] = useState(null);
+  const [容, set容] = useState(null);
   const [错, set错] = useState("");
-  const 刷 = () => api("/api/情概况").then(setG).catch((e) => set错(e.message));
+  // 挂徽与容量仪表同刷
+  const 刷 = () =>
+    Promise.all([
+      api("/api/情概况"),
+      api(`/api/池容量?池键=${encodeURIComponent(池键)}`),
+    ])
+      .then(([x, y]) => { setG(x); set容(y); })
+      .catch((e) => set错(e.message));
   useEffect(() => { 刷(); }, []);
   const 跑 = async (path) => {
     set错("");
     try {
-      await api(path, { method: "POST", body: "{}" });
+      await api(path, { method: "POST", body: JSON.stringify({ 池键 }) });
       await 刷();
     } catch (e) { set错(e.message); }
   };
@@ -31,6 +41,8 @@ export default function 析情屏() {
           <li><b>{g.命中}</b><span>命中账</span></li>
           <li><b>{g.权威开}</b><span>权威开</span></li>
           <li><b>{g.空桩}</b><span>空桩</span></li>
+          {容 && <li><b>{容.上限}</b><span>池容上限</span></li>}
+          {容 && <li><b>{容.已用}</b><span>池容已用</span></li>}
         </ul>
       )}
     </div>

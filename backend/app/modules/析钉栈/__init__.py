@@ -5,13 +5,16 @@ import hashlib
 import time
 from typing import Any
 
+from app.modules import 问询容量闸
+
 
 DDL = """
 CREATE TABLE IF NOT EXISTS 问询池 (
   问号 TEXT PRIMARY KEY,
   名键 TEXT NOT NULL,
   态 TEXT NOT NULL,
-  入时 REAL NOT NULL
+  入时 REAL NOT NULL,
+  池键 TEXT
 );
 CREATE TABLE IF NOT EXISTS 正缓存格 (
   格号 TEXT PRIMARY KEY,
@@ -66,6 +69,10 @@ CREATE TABLE IF NOT EXISTS 半截脏 (
 
 def 初始化(c) -> None:
     c.executescript(DDL)
+    列 = [r[1] for r in c.execute("PRAGMA table_info(问询池)").fetchall()]
+    if "池键" not in 列:
+        c.execute("ALTER TABLE 问询池 ADD COLUMN 池键 TEXT")
+    问询容量闸.初始化(c)
     c.commit()
 
 
@@ -109,11 +116,19 @@ def 灌一撮问询(c, 条数: int = 3) -> dict:
     keys = ["svc.local", "api.edge", "ghost.gone", "miss.temp"][: max(1, min(条数, 4))]
     出 = []
     ts = _now()
+    池键 = 问询容量闸.默认池
+    已拒 = 0
     for i, 键 in enumerate(keys):
+        # 问询容量闸只咬问询池：入池前先问余量。
+        if 问询容量闸.余量(c, 池键) <= 0:
+            拒号 = 问询容量闸.记拒(c, 池键, 问询容量闸.错码池满)
+            出.append({"名键": 键, "命中态": "拒", "错码": 问询容量闸.错码池满, "拒号": 拒号})
+            已拒 += 1
+            continue
         问号 = f"问-{int(ts)}-{i}"
         c.execute(
-            "INSERT INTO 问询池(问号,名键,态,入时) VALUES(?,?,?,?)",
-            (问号, 键, "待", ts),
+            "INSERT INTO 问询池(问号,名键,态,入时,池键) VALUES(?,?,?,?,?)",
+            (问号, 键, "待", ts, 池键),
         )
         正 = c.execute(
             "SELECT * FROM 正缓存格 WHERE 名键=? AND 态='活' ORDER BY 入时 DESC LIMIT 1",
@@ -153,8 +168,10 @@ def 灌一撮问询(c, 条数: int = 3) -> dict:
             (账号, 问号, 键, 命中态, ts),
         )
         出.append({"问号": 问号, "名键": 键, "命中态": 命中态})
+    if 已拒:
+        问询容量闸.上证(c, 池键)
     c.commit()
-    return {"ok": True, "行": 出}
+    return {"ok": 已拒 == 0, "行": 出, "已拒": 已拒}
 
 
 def 扫废到期(c, 现在: float | None = None) -> dict:

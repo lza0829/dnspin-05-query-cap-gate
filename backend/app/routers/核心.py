@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.db import 连接
-from app.modules import 析钉栈
+from app.modules import 析钉栈, 问询容量闸
 
 api = APIRouter()
 
@@ -13,6 +13,11 @@ class 窗体(BaseModel):
     条数: int = Field(default=3, ge=1, le=8)
     名键: str = "svc.local"
     现在: float | None = None
+
+
+class 池窗体(BaseModel):
+    池键: str = 问询容量闸.默认池
+    条数: int = Field(default=1, ge=1, le=8)
 
 
 def _run(fn, *a, **kw):
@@ -68,3 +73,33 @@ def 半截回填(body: 窗体):
 @api.get("/api/析核对")
 def 析核对():
     return _run(析钉栈.析核对)
+
+
+@api.get("/api/池容量")
+def 池容量(池键: str = 问询容量闸.默认池):
+    return _run(问询容量闸.情况, 池键)
+
+
+@api.post("/api/池容灌内")
+def 池容灌内(body: 池窗体):
+    return _run(问询容量闸.灌容内, body.条数, body.池键)
+
+
+@api.post("/api/池容第九发")
+def 池容第九发(body: 池窗体):
+    return _run(问询容量闸.第九发, body.池键)
+
+
+@api.post("/api/池容回落")
+def 池容回落(body: 池窗体):
+    return _run(问询容量闸.回落, body.条数, body.池键)
+
+
+@api.get("/api/池容核对")
+def 池容核对(池键: str = 问询容量闸.默认池):
+    return _run(问询容量闸.容量核对, 池键)
+
+
+@api.get("/api/池容拒样")
+def 池容拒样(池键: str = 问询容量闸.默认池):
+    return {"主键": 问询容量闸.主键, "前缀": 问询容量闸.前缀, "行": _run(问询容量闸.拒样, 池键)}

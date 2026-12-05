@@ -100,3 +100,11 @@ th { color: var(--青); font-weight: 700; background: rgba(15,92,90,0.06); }
   .壳 { grid-template-columns: 1fr; }
   .轨 { flex-direction: row; flex-wrap: wrap; }
 }
+
+h3 {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1rem;
+  margin: 1.2rem 0 0.6rem;
+  color: var(--危);
+}
+.拒样 table { font-size: 0.86rem; }

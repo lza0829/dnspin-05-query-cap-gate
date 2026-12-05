@@ -1,5 +1,5 @@
 from app.db import 连接
-from app.modules import 析钉栈
+from app.modules import 析钉栈, 问询容量闸
 
 空桩说明 = {
     "半截回填回滚": "空桩待实装",
@@ -17,7 +17,6 @@ from app.modules import 析钉栈
     "邻区禁借容": "空桩待实装",
     "刷新半截收口": "空桩待实装",
     "寿期冻结写": "空桩待实装",
-    "问询容量闸": "空桩待实装",
     "权威封印写": "空桩待实装",
     "区迁格闸": "空桩待实装",
     "悬空键收口": "空桩待实装",
@@ -31,6 +30,7 @@ def 初始化库() -> None:
     c = 连接()
     try:
         析钉栈.初始化(c)
+        问询容量闸.初始化(c)
         for 名, 说明 in 空桩说明.items():
             c.execute(
                 "INSERT OR IGNORE INTO 空桩(名,说明,态) VALUES(?,?,?)",
@@ -38,6 +38,8 @@ def 初始化库() -> None:
             )
         if c.execute("SELECT COUNT(*) FROM 权威源").fetchone()[0] == 0:
             析钉栈.清场归零(c)
+            问询容量闸.清场(c)
+            问询容量闸.灌满(c)
         else:
             c.commit()
     finally:
